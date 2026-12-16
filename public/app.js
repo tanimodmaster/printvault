@@ -92,6 +92,8 @@ document.addEventListener('click', e => {
 let me = null, live = false, saved = { fav: new Map(), queue: new Map() };
 let items = [], page = 1, query = '', req = 0, tab = 'explore';
 
+const dur = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; };
+const spec = t => [t.hours ? dur(t.hours) : '', t.grams ? Math.round(t.grams) + ' g' : ''].filter(Boolean).join('  ·  ');
 function card(t, inQueue = false) {
   const c = el('article', { className: 'thing' });
   if (saved.queue.get(t.id)?.done && inQueue) c.classList.add('done');
@@ -111,7 +113,7 @@ function card(t, inQueue = false) {
     acts.append(b);
   }
   c.append(pic, el('div', { className: 'info' }, el('h3', { textContent: t.name, title: t.name }),
-    el('div', { className: 'meta' }, el('span', { textContent: t.author }), el('span', { textContent: '♥ ' + (t.likes || 0).toLocaleString() })), acts));
+    el('div', { className: 'meta' }, el('span', { textContent: t.author }), el('span', { textContent: '♥ ' + (t.likes || 0).toLocaleString() })), el('div', { className: 'spec', textContent: spec(t) }), acts));
   c.onclick = () => detail(t);
   return c;
 }
@@ -168,10 +170,23 @@ async function detail(t) {
     const n = v => v.toLocaleString();
     body.replaceChildren(main, thumbs,
       el('div', { className: 'nums', textContent: `♥ ${n(f.likes)}   ↓ ${n(f.downloads)} downloads   ${n(f.makes)} makes` }),
+      el('b', { textContent: spec(f) ? 'Print time and filament: ' + spec(f) : "The maker didn't list time or filament. Open the STL in STL lab to calculate them." }),
       el('div', { className: 'desc', textContent: text || f.summary }),
       el('small', { textContent: 'License: ' + f.license }),
       ...(f.files.length ? [el('b', { textContent: `Files (${f.files.length})` })] : []),
-      ...f.files.map(k => el('div', {}, el('span', { textContent: k.name }), el('small', { textContent: (k.size / 1e6).toFixed(1) + ' MB' }))),
+      ...f.files.map(k => {
+        const row = el('div', { className: 'file' });
+        if (k.preview) {
+          const i = el('img', { src: k.preview, alt: '3D preview of ' + k.name, loading: 'lazy' });
+          i.onclick = () => { main.src = k.preview; main.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; row.append(i);
+        }
+        row.append(el('span', { textContent: k.name }), el('small', { textContent: (k.size / 1e6).toFixed(1) + ' MB' })); return row;
+      }),
+      ...(f.sliced.length ? [el('b', { textContent: `Already sliced (${f.sliced.length})` })] : []),
+      ...f.sliced.map(g => el('div', { className: 'file' },
+        el('span', {}, el('span', { className: isMine(g.printer) ? 'mine' : '', textContent: g.printer + (isMine(g.printer) ? ' (your printer)' : '') }),
+          el('br'), el('small', { textContent: [spec(g), g.name].filter(Boolean).join('  ·  ') })),
+        el('a', { className: 'btn ghost', textContent: 'Download', href: f.url + '/files', target: '_blank', rel: 'noopener' }))),
       el('a', { className: 'btn', textContent: 'Download on Printables', href: f.url, target: '_blank', rel: 'noopener' }));
   } catch (e) { body.replaceChildren(el('p', { className: 'err', textContent: e.message })); }
 }
@@ -183,13 +198,18 @@ function show(name) {
   $('#explore').hidden = name !== 'explore';
   $('#list').hidden = !['fav','queue'].includes(name);
   $('#lab').hidden = name !== 'lab';
+  $('#slicer').hidden = name !== 'slicer';
+  if (name === 'slicer') openSlicer();
+  $('#model').hidden = name !== 'model';
+  $('#ai').hidden = name !== 'ai';
+  if (name === 'model') initModeller();
   render(); if (name === 'lab') resize();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('#search').onsubmit = e => { e.preventDefault(); query = $('#q').value.trim(); show('explore'); load(true); };
 $('#sort').onchange = () => load(true);
 $('#more').onclick = () => { page++; load(false); };
-for (const c of ['All','Gadgets','Toys','Home decor','Organizers','Tools','Miniatures','Articulated','Planters','Cosplay','Phone stand','Printer upgrades']) {
+for (const c of ['All','Gadgets','Toys','Home decor','Organizers','Tools','Miniatures','Articulated','Fidget','Planters','Vases','Lamps','Kitchen','Bathroom','Cosplay','Masks','Art','Jewelry','Keychains','Phone stand','Gaming','Board games','Car','Bike','RC','Drone','Electronics cases','Gridfinity','Pets','Garden','Christmas','Educational','Printer upgrades','Calibration']) {
   const b = el('button', { textContent: c, className: c === 'All' ? 'on' : '' });
   b.onclick = () => { document.querySelectorAll('.chips button').forEach(o => o.classList.toggle('on', o === b));
     query = c === 'All' ? '' : c; $('#q').value = query; load(true); };
@@ -235,6 +255,47 @@ $('#delForm').onsubmit = async e => {
   if (!confirm('Delete your account, favorites and queue? This cannot be undone.')) return;
   try { await api('/account', 'DELETE', Object.fromEntries(new FormData(e.target))); e.target.reset(); $('#account').close(); await session(); toast('Account deleted'); }
   catch (x) { $('#accErr').textContent = x.message; }
+};
+
+/* printers: name, bed X, Y, Z (mm), typical flow mm3/s */
+const PRINTERS = [
+  ['Bambu Lab A1 mini',180,180,180,14],['Bambu Lab A1',256,256,256,15],['Bambu Lab P1P',256,256,256,16],['Bambu Lab P1S',256,256,256,16],['Bambu Lab P2S',256,256,256,18],['Bambu Lab X1 Carbon',256,256,256,17],['Bambu Lab H2D',325,320,325,20],
+  ['Prusa MINI+',180,180,180,8],['Prusa MK3S+',250,210,210,9],['Prusa MK4S',250,210,220,14],['Prusa CORE One',250,220,270,16],['Prusa XL',360,360,360,14],
+  ['Creality Ender 3',220,220,250,7],['Creality Ender 3 V2',220,220,250,7],['Creality Ender 3 V3 SE',220,220,250,10],['Creality Ender 3 V3',220,220,250,15],['Creality Ender 5',220,220,300,7],['Creality K1',220,220,250,17],['Creality K1 Max',300,300,300,17],['Creality K2 Plus',350,350,350,18],['Creality CR-10',300,300,400,7],
+  ['Anycubic Kobra 2',220,220,250,11],['Anycubic Kobra 3',250,250,260,15],['Anycubic Kobra S1',250,250,250,16],['Elegoo Neptune 4',225,225,265,14],['Elegoo Neptune 4 Max',420,420,480,14],['Elegoo Centauri Carbon',256,256,256,17],
+  ['Sovol SV06',220,220,250,10],['Sovol SV08',350,350,345,17],['Flashforge Adventurer 5M',220,220,220,16],['Qidi Q1 Pro',245,245,240,16],['Qidi Plus4',305,305,280,17],['Snapmaker U1',270,270,270,16],['Anker M5C',220,220,250,13],
+  ['Voron 0.2',120,120,120,15],['Voron 2.4 350',350,350,340,18],['Other / custom',220,220,250,8]];
+const printer = () => PRINTERS[$('#printer').value];
+function isMine(name) {
+  const words = printer()[0].toLowerCase().replace(/[+]/g, '').split(' ').filter(w => /\d|mini|core/.test(w));
+  return words.length > 0 && words.every(w => name.toLowerCase().includes(w));
+}
+$('#printer').append(...PRINTERS.map((p, i) => el('option', { value: i, textContent: p[0] })));
+$('#printer').value = store.get('pv_printer') !== null && PRINTERS[store.get('pv_printer')] ? store.get('pv_printer') : 1;
+$('#flow').value = printer()[4];
+$('#printer').onchange = () => { store.set('pv_printer', $('#printer').value); $('#flow').value = printer()[4]; estimate(); };
+
+/* slicer (Kiri:Moto in an iframe) */
+let stlBuf = null, kiri = null, kiriReady = false;
+const KIRI = 'https://grid.space';
+function sendToSlicer() {
+  if (!kiri || !kiriReady || !stlBuf) return;
+  const post = m => kiri.contentWindow.postMessage(m, KIRI);
+  post({ mode: 'FDM' }); post({ clear: true }); post({ parse: stlBuf.slice(0), type: 'stl' });
+  toast('Model sent to the slicer');
+}
+function openSlicer() {
+  $('#resend').hidden = !stlBuf;
+  if (kiri) return sendToSlicer();
+  kiri = el('iframe', { src: KIRI + '/kiri/', title: 'Kiri:Moto slicer', allow: 'fullscreen' });
+  kiri.onload = () => setTimeout(() => { kiriReady = true; sendToSlicer(); }, 3500);
+  $('#kiriBox').append(kiri);
+}
+$('#resend').onclick = sendToSlicer;
+$('#toSlicer').onclick = () => show('slicer');
+$('#sliceFile').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  stlBuf = await file.arrayBuffer(); $('#resend').hidden = false; sendToSlicer();
 };
 
 /* 3D viewer + estimates */
@@ -295,12 +356,17 @@ function estimate() {
   const rows = [['Size', geo.size.toArray().map(x => (x * s).toFixed(1)).join(' × ') + ' mm'],
     ['Filament', grams.toFixed(1) + ' g'],
     ['Print time', '~' + Math.floor(min / 60) + 'h ' + Math.round(min % 60) + 'm'],
+    ['Fits your printer', fits(s) ? 'Yes' : 'No, scale it down'],
     ['Cost', $('#cur').value + (grams / 1000 * $('#price').value).toFixed(2)]];
   $('#stats').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]));
 }
 ['mat','infill','scale','price','cur','flow'].forEach(i => $('#' + i).oninput = estimate);
+function fits(s) {
+  const [, x, y, z] = printer(), [a, b, c] = geo.size.toArray().map(v => v * s);
+  return c <= z && ((a <= x && b <= y) || (b <= x && a <= y));
+}
 function openBuffer(buf) {
-  try { setGeometry(new VENDOR.STLLoader().parse(buf)); $('#labMsg').textContent = ''; }
+  try { setGeometry(new VENDOR.STLLoader().parse(buf)); $('#labMsg').textContent = ''; stlBuf = buf; $('#toSlicer').hidden = false; }
   catch { $('#labMsg').textContent = "That file couldn't be read as an STL."; }
 }
 async function openRemote(file) {
@@ -308,6 +374,9 @@ async function openRemote(file) {
   try { openBuffer(await getFile(file.id)); } catch (e) { $('#labMsg').textContent = e.message; }
 }
 $('#stlFile').onchange = async e => { if (e.target.files[0]) openBuffer(await e.target.files[0].arrayBuffer()); };
-$('#sample').onclick = () => setGeometry(new VENDOR.THREE.TorusKnotGeometry(20, 6, 180, 24).toNonIndexed());
+$('#sample').onclick = () => (stlBuf = null, $('#toSlicer').hidden = true) || setGeometry(new VENDOR.THREE.TorusKnotGeometry(20, 6, 180, 24).toNonIndexed());
 
+new IntersectionObserver(e => {
+  if (e[0].isIntersecting && !$('#more').hidden && tab === 'explore') { page++; load(false); }
+}, { rootMargin: '600px' }).observe($('#more'));
 session(); load(true);

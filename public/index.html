@@ -14,6 +14,9 @@
   <button data-tab="fav">Favorites <i id="nFav">0</i></button>
   <button data-tab="queue">Print queue <i id="nQueue">0</i></button>
   <button data-tab="lab">STL lab</button>
+  <button data-tab="slicer">Slicer</button>
+  <button data-tab="model">Modeller</button>
+  <button data-tab="ai">AI generator</button>
 </nav>
 <main>
   <section id="explore">
@@ -29,9 +32,11 @@
     <div class="lab">
       <div><div class="viewer" id="viewer"><p>Open an STL to see it here.<br>Drag to rotate, scroll or pinch to zoom.</p></div>
         <div class="row"><label class="btn">Open my STL<input type="file" id="stlFile" accept=".stl" hidden></label>
-        <button class="btn ghost" id="sample">Try a sample</button></div>
+        <button class="btn ghost" id="sample">Try a sample</button>
+        <button class="btn ghost" id="toSlicer" hidden>Slice this</button></div>
         <p class="msg" id="labMsg"></p></div>
       <div class="card est"><h3>Print estimate</h3>
+        <label>Printer<select id="printer"></select></label>
         <label>Material<select id="mat"><option value="1.24">PLA</option><option value="1.27">PETG</option><option value="1.04">ABS</option><option value="1.21">TPU</option></select></label>
         <label>Infill <output id="infillOut">20%</output><input type="range" id="infill" min="0" max="100" value="20"></label>
         <label>Scale <output id="scaleOut">100%</output><input type="range" id="scale" min="10" max="300" value="100"></label>
@@ -41,6 +46,45 @@
         <dl id="stats"></dl>
         <small>Rough estimate. Your slicer will give the exact numbers.</small>
       </div>
+    </div>
+  </section>
+  <section id="slicer" hidden>
+    <div class="row slicebar"><label class="btn">Open an STL<input type="file" id="sliceFile" accept=".stl" hidden></label>
+      <button class="btn ghost" id="resend" hidden>Send model again</button>
+      <a class="btn ghost" href="https://grid.space/kiri/" target="_blank" rel="noopener">Full screen</a></div>
+    <p class="muted" id="sliceMsg">Open an STL, pick your printer inside the slicer, tap Slice, then Export to download the G-code. Powered by Kiri:Moto. Check the G-code preview before you print.</p>
+    <div id="kiriBox"></div>
+  </section>
+  <section id="model" hidden>
+    <div class="chips" id="mAdd"></div>
+    <div class="lab">
+      <div><div class="viewer" id="mView"></div>
+        <div class="row wrap"><button class="btn ghost on" data-mode="translate">Move</button><button class="btn ghost" data-mode="rotate">Rotate</button><button class="btn ghost" data-mode="scale">Scale</button><button class="btn ghost" id="mUndo">Undo</button></div></div>
+      <div class="card est"><h3>Your model</h3>
+        <div id="mProps" class="est" hidden>
+          <label>Size X / Y / Z (mm)<span class="xyz"><input id="m-sx" type="number"><input id="m-sy" type="number"><input id="m-sz" type="number"></span></label>
+          <label>Position X / Y / Z (mm)<span class="xyz"><input id="m-px" type="number"><input id="m-py" type="number"><input id="m-pz" type="number"></span></label>
+          <button class="btn ghost" id="mHole">Make it a hole</button>
+          <div class="row nomt"><button class="btn ghost" id="mCopy">Duplicate</button><button class="btn ghost danger" id="mDel">Delete</button></div>
+        </div>
+        <small>Add a shape, tap it to select it, drag the arrows. Solids merge together and holes are cut out when you export.</small>
+        <button class="btn" id="mExport">Download STL</button>
+        <button class="btn ghost" id="mLab">Time and filament</button>
+        <button class="btn ghost" id="mSlice">Slice it</button>
+      </div>
+    </div>
+  </section>
+  <section id="ai" hidden>
+    <div class="card est aibox"><h3>Make a model with AI</h3>
+      <label>Describe it<textarea id="aiText" rows="3" maxlength="600" placeholder="A sleeping cat that works as a phone stand"></textarea></label>
+      <label>Or use a photo<input type="file" id="aiImg" accept="image/*"></label>
+      <img id="aiThumb" alt="Your photo" hidden><button class="btn ghost" id="aiClear" hidden>Remove photo</button>
+      <label>Longest side (mm)<input type="number" id="aiSize" value="80" min="10"></label>
+      <label>Your Meshy API key<input type="password" id="aiKey" placeholder="msy_…" autocomplete="off"></label>
+      <small>Uses <a href="https://www.meshy.ai" target="_blank" rel="noopener">Meshy</a>. API keys need their paid plan and each model costs credits. The key is saved in this browser only.</small>
+      <button class="btn" id="aiGo">Generate</button>
+      <p class="msg" id="aiMsg"></p>
+      <small>Free option: generate on <a href="https://www.meshy.ai" target="_blank" rel="noopener">meshy.ai</a>, download the STL, then open it in STL lab.</small>
     </div>
   </section>
 </main>
@@ -75,4 +119,5 @@
 <div id="toast"></div>
 <script src="/vendor/three.js"></script>
 <script src="/app.js"></script>
+<script src="/studio.js"></script>
 </body></html>
