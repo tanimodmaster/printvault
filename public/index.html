@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrintVault</title><link rel="stylesheet" href="/style.css">
+</head><body>
+<header>
+  <a class="logo" href="#">Print<b>vault</b></a>
+  <form id="search"><input id="q" type="search" placeholder="Search thousands of 3D models…"></form>
+  <button id="mute" type="button">Sound on</button>
+  <button id="userBtn" class="btn">Sign in</button>
+</header>
+<nav id="tabs">
+  <button data-tab="explore" class="on">Explore</button>
+  <button data-tab="fav">Favorites <i id="nFav">0</i></button>
+  <button data-tab="queue">Print queue <i id="nQueue">0</i></button>
+  <button data-tab="lab">STL lab</button>
+</nav>
+<main>
+  <section id="explore">
+    <div class="chips" id="cats"></div>
+    <div class="bar"><span id="count"></span>
+      <select id="sort"><option value="popular">Most popular</option><option value="best_match">Best match</option><option value="latest">Newest</option><option value="makes_count">Most printed</option><option value="rating">Top rated</option></select></div>
+    <div class="grid" id="grid"></div>
+    <p class="msg" id="msg"></p>
+    <button class="btn wide" id="more" hidden>Load more</button>
+  </section>
+  <section id="list" hidden><div class="grid" id="listGrid"></div><p class="msg" id="listMsg"></p></section>
+  <section id="lab" hidden>
+    <div class="lab">
+      <div><div class="viewer" id="viewer"><p>Open an STL to see it here.<br>Drag to rotate, scroll or pinch to zoom.</p></div>
+        <div class="row"><label class="btn">Open my STL<input type="file" id="stlFile" accept=".stl" hidden></label>
+        <button class="btn ghost" id="sample">Try a sample</button></div>
+        <p class="msg" id="labMsg"></p></div>
+      <div class="card est"><h3>Print estimate</h3>
+        <label>Material<select id="mat"><option value="1.24">PLA</option><option value="1.27">PETG</option><option value="1.04">ABS</option><option value="1.21">TPU</option></select></label>
+        <label>Infill <output id="infillOut">20%</output><input type="range" id="infill" min="0" max="100" value="20"></label>
+        <label>Scale <output id="scaleOut">100%</output><input type="range" id="scale" min="10" max="300" value="100"></label>
+        <label>Filament price per kg<input type="number" id="price" value="80" min="0"></label>
+        <label>Currency<select id="cur"><option>₪</option><option>$</option><option>€</option><option>£</option></select></label>
+        <label>Flow rate (mm³/s)<input type="number" id="flow" value="8" min="1"></label>
+        <dl id="stats"></dl>
+        <small>Rough estimate. Your slicer will give the exact numbers.</small>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="detail"></dialog>
+<dialog id="auth">
+  <form id="authForm" class="form">
+    <button type="button" class="x" data-close>✕</button>
+    <h2 id="authTitle">Welcome back</h2>
+    <label id="nameRow" hidden>Name<input name="name" autocomplete="name"></label>
+    <label>Email<input name="email" type="email" required autocomplete="username"></label>
+    <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+    <p class="err" id="authErr"></p>
+    <button class="btn" id="authGo">Sign in</button>
+    <button type="button" class="link" id="authSwap">New here? Create an account</button>
+  </form>
+</dialog>
+<dialog id="account">
+  <div class="form">
+    <button type="button" class="x" data-close>✕</button>
+    <h2 id="accName"></h2><p class="muted" id="accEmail"></p>
+    <form id="pwForm" class="sub"><h4>Change password</h4>
+      <input name="current" type="password" placeholder="Current password" required autocomplete="current-password">
+      <input name="password" type="password" placeholder="New password (8+ characters)" required minlength="8" autocomplete="new-password">
+      <button class="btn ghost">Update password</button></form>
+    <form id="delForm" class="sub"><h4>Delete account</h4>
+      <input name="password" type="password" placeholder="Your password" required autocomplete="current-password">
+      <button class="btn ghost danger">Delete my account</button></form>
+    <p class="err" id="accErr"></p>
+    <button class="btn" id="signout">Sign out</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+<script src="/vendor/three.js"></script>
+<script src="/app.js"></script>
+</body></html>
